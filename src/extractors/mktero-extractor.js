@@ -1,3 +1,4 @@
+import { UPLOAD_FILE_NAME } from '../core/upload-file-name.js';
 import { prepareMinerUResult } from '../mineru/document/prepare.js';
 import { extractMinerUResultFromZip } from '../mineru/zip-markdown.js';
 import {
@@ -159,7 +160,7 @@ export class MkteroDocumentExtractor {
             scope, assertScope: assertCurrentScope, beforeCreate,
             apiBase: this.getApiBase(),
             getAccessToken: this.getAccessToken,
-            fileName: opened.item.attachmentFilename || `zotero-${itemID}.pdf`,
+            fileName: UPLOAD_FILE_NAME,
             fileData: opened.fileData,
             sourceHash: prepared.sourceHash,
             resultKey, cacheEnabled: prepared.cacheEnabled,

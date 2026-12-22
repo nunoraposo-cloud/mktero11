@@ -1,4 +1,7 @@
-import { redactDiagnosticText } from './redact-diagnostics.js';
+import {
+    redactDiagnosticText,
+    redactPrivateTerms,
+} from './redact-diagnostics.js';
 
 export const DIAGNOSTIC_REPORT_VERSION = 1;
 export const DIAGNOSTIC_NOTE_LIMIT = 4000;
@@ -31,13 +34,14 @@ export function buildDiagnosticReport({
     note = '',
     source = DIAGNOSTIC_SOURCES.HELP_MENU,
     failure = null,
+    privateTerms = [],
     generatedAt,
 } = {}) {
     const report = {
         schemaVersion: DIAGNOSTIC_REPORT_VERSION,
         generatedAt: normalizeTime(generatedAt),
         source: SOURCES.has(source) ? source : DIAGNOSTIC_SOURCES.HELP_MENU,
-        note: clip(redactDiagnosticText(note), DIAGNOSTIC_NOTE_LIMIT),
+        note: clip(redactText(note, privateTerms), DIAGNOSTIC_NOTE_LIMIT),
         plugin: {
             version: clean(environment.pluginVersion, 32),
             build: clean(environment.build, 16),
@@ -54,7 +58,7 @@ export function buildDiagnosticReport({
         conversion: normalizeConversion(environment.conversion),
         account: { signedIn: environment.account?.signedIn === true },
         jobs: normalizeJobs(jobs),
-        log: normalizeLog(logEntries),
+        log: normalizeLog(logEntries, privateTerms),
     };
     const context = normalizeContext(environment.context);
     if (context) report.context = context;
@@ -211,10 +215,15 @@ function normalizeJobs(jobs) {
     });
 }
 
-function normalizeLog(entries) {
+// Titles go first, because file name removal could leave part of one behind.
+function redactText(value, privateTerms) {
+    return redactDiagnosticText(redactPrivateTerms(value, privateTerms));
+}
+
+function normalizeLog(entries, privateTerms) {
     if (!Array.isArray(entries)) return [];
     return entries.slice(-200).flatMap(entry => {
-        const message = clip(redactDiagnosticText(entry?.message), 2000);
+        const message = clip(redactText(entry?.message, privateTerms), 2000);
         if (!message) return [];
         return [{
             level: entry?.level === 'error' ? 'error' : 'debug',

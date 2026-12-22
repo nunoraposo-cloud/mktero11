@@ -18,7 +18,7 @@ Read-only libraries remain selectable for presence checks, but their import acti
 
 Click the citation graph button on the right of the reader toolbar, beside the GitHub button when present. The graph contains the focused paper and direct references that match items already in the **current Zotero library**. Focus mode hides this button.
 
-When supported, Mktero queries DOI and arXiv identifiers concurrently through Semantic Scholar, OpenCitations, and OpenAlex. Matching requires a unique normalized identifier, never a title; provider metadata stays local.
+When supported, Mktero queries DOI and arXiv identifiers concurrently through Semantic Scholar, OpenCitations, and OpenAlex. Matching requires a unique normalized identifier, never a title; provider metadata stays local. Only the focused paper's identifier and the OpenAlex IDs of the works it cites are sent. Your other library papers are matched on this computer.
 
 In a paper's graph details, `Open with Mktero` opens its first local PDF attachment through the same workflow as `Read as Markdown with Mktero`.
 

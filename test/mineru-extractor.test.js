@@ -10,7 +10,7 @@ function createPDFItem(overrides = {}) {
     return {
         id: 42,
         parentItem: { getDisplayTitle: () => 'Parent Paper' },
-        attachmentFilename: 'paper.pdf',
+        attachmentFilename: 'Smith 2020 - Private title.pdf',
         isPDFAttachment: () => true,
         getDisplayTitle: () => 'Attachment Title',
         getFilePathAsync: async () => '/tmp/paper.pdf',
@@ -60,7 +60,7 @@ test('reads the current Zotero PDF and delegates conversion', async () => {
     assert.equal(result.resumedTask, false);
     assert.equal(result.sourceHash, 'd'.repeat(64));
     assert.equal(calls[0].apiKey, 'configured-token');
-    assert.equal(calls[0].fileName, 'paper.pdf');
+    assert.equal(calls[0].fileName, 'document.pdf');
     assert.equal(calls[0].key, null);
     assert.equal(calls[0].cacheEnabled, false);
     assert.equal(calls[0].signal, controller.signal);

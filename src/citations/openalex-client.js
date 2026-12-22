@@ -25,7 +25,7 @@ export class OpenAlexClient {
     } = {}) {
         this.apiBase = String(apiBase || DEFAULT_API_BASE).replace(/\/$/, '');
         this.now = now;
-        this.openAlexIDByDOI = new Map();
+        this.doiByOpenAlexID = new Map();
         this.request = new CitationProviderRequest({
             providerName: 'OpenAlex',
             errorPrefix: 'OPENALEX',
@@ -145,33 +145,36 @@ export class OpenAlexClient {
             throw new TypeError('Citation papers are required');
         }
         const normalizedAPIKey = boundedString(apiKey, 4_096).trim();
-        const [focusWork] = await Promise.all([
-            this.#fetchFocusWork(normalizedDOI, normalizedAPIKey, signal, onRetry),
-            this.#resolveLocalDOIs(
-                papers,
-                normalizedDOI,
-                normalizedAPIKey,
-                signal,
-                onRetry
-            ),
-        ]);
+        const focusWork = await this.#fetchFocusWork(
+            normalizedDOI,
+            normalizedAPIKey,
+            signal,
+            onRetry
+        );
         if (!focusWork) return negativeResult(this.now());
         const paperByDOI = uniquePaperDOIIndex(papers);
         paperByDOI.delete(normalizedDOI);
-        const paperByOpenAlexID = uniqueOpenAlexIDIndex(
-            paperByDOI,
-            this.openAlexIDByDOI
-        );
+        const referencedIDs = [...new Set(focusWork.referencedWorks
+            .slice(0, MAX_REFERENCES)
+            .map(normalizeOpenAlexID))];
+        // The library stays local: OpenAlex is asked only about works the
+        // open paper cites, and the answers are matched on this computer.
+        if (paperByDOI.size) {
+            await this.#resolveReferencedDOIs(
+                referencedIDs,
+                normalizedAPIKey,
+                signal,
+                onRetry
+            );
+        }
         const references = [];
         const seen = new Set();
-        for (const rawID of focusWork.referencedWorks) {
-            const openAlexID = normalizeOpenAlexID(rawID);
-            const localPaper = paperByOpenAlexID.get(openAlexID);
-            const referenceDOI = normalizeDOI(localPaper?.doi);
-            if (!localPaper || !referenceDOI || seen.has(referenceDOI)) continue;
+        for (const openAlexID of referencedIDs) {
+            const referenceDOI = this.doiByOpenAlexID.get(openAlexID);
+            const localPaper = paperByDOI.get(referenceDOI);
+            if (!localPaper || seen.has(referenceDOI)) continue;
             seen.add(referenceDOI);
             references.push(localReference(localPaper, openAlexID));
-            if (references.length >= MAX_REFERENCES) break;
         }
         return {
             status: references.length ? 'fetched' : 'unindexed',
@@ -204,13 +207,11 @@ export class OpenAlexClient {
         return { id, referencedWorks: work.referenced_works };
     }
 
-    async #resolveLocalDOIs(papers, focusDOI, apiKey, signal, onRetry) {
-        const dois = [...new Set(papers.map(paper => normalizeDOI(paper?.doi))
-            .filter(doi => doi && doi !== focusDOI))]
-            .filter(doi => !this.openAlexIDByDOI.has(doi));
+    async #resolveReferencedDOIs(openAlexIDs, apiKey, signal, onRetry) {
+        const pending = openAlexIDs.filter(id => !this.doiByOpenAlexID.has(id));
         const batches = [];
-        for (let index = 0; index < dois.length; index += MAX_BATCH_SIZE) {
-            batches.push(dois.slice(index, index + MAX_BATCH_SIZE));
+        for (let index = 0; index < pending.length; index += MAX_BATCH_SIZE) {
+            batches.push(pending.slice(index, index + MAX_BATCH_SIZE));
         }
         let offset = 0;
         const workers = Array.from({
@@ -219,36 +220,35 @@ export class OpenAlexClient {
             while (offset < batches.length) {
                 const batch = batches[offset++];
                 const payload = await this.request.getJSON(this.#worksURL({
-                    dois: batch,
+                    openAlexIDs: batch,
                     select: 'id,doi',
                     perPage: MAX_BATCH_SIZE,
                     apiKey,
                 }), { signal, onRetry });
-                const requestedDOIs = new Set(batch);
+                const requestedIDs = new Set(batch);
                 const mappings = new Map();
                 for (const work of workResults(payload, this.request)) {
-                    const workDOI = normalizeDOI(work?.doi);
                     const workID = normalizeOpenAlexID(work?.id);
-                    if (!workDOI || !workID || !requestedDOIs.has(workDOI)) {
+                    if (!requestedIDs.has(workID) || mappings.has(workID)) {
                         throw this.request.invalidResponseError();
                     }
-                    const workIDs = mappings.get(workDOI) || new Set();
-                    workIDs.add(workID);
-                    mappings.set(workDOI, workIDs);
+                    mappings.set(workID, normalizeDOI(work?.doi));
                 }
-                for (const [workDOI, workIDs] of mappings) {
-                    if (workIDs.size === 1) {
-                        this.openAlexIDByDOI.set(workDOI, [...workIDs][0]);
-                    }
+                // Works without a DOI are remembered too, so reopening the
+                // graph does not ask for them again.
+                for (const id of batch) {
+                    this.doiByOpenAlexID.set(id, mappings.get(id) || '');
                 }
             }
         });
         await Promise.all(workers);
     }
 
-    #worksURL({ dois, select, perPage, apiKey }) {
+    #worksURL({ dois, openAlexIDs, select, perPage, apiKey }) {
         const params = new URLSearchParams({
-            filter: `doi:${dois.join('|')}`,
+            filter: openAlexIDs
+                ? `openalex:${openAlexIDs.join('|')}`
+                : `doi:${dois.join('|')}`,
             select,
             per_page: String(perPage),
         });
@@ -336,20 +336,6 @@ function uniquePaperDOIIndex(papers) {
     }
     return new Map([...candidates].flatMap(([doi, matches]) => (
         matches.length === 1 ? [[doi, matches[0]]] : []
-    )));
-}
-
-function uniqueOpenAlexIDIndex(paperByDOI, openAlexIDByDOI) {
-    const candidates = new Map();
-    for (const [doi, paper] of paperByDOI) {
-        const openAlexID = openAlexIDByDOI.get(doi);
-        if (!openAlexID) continue;
-        const matches = candidates.get(openAlexID) || [];
-        matches.push(paper);
-        candidates.set(openAlexID, matches);
-    }
-    return new Map([...candidates].flatMap(([openAlexID, matches]) => (
-        matches.length === 1 ? [[openAlexID, matches[0]]] : []
     )));
 }
 

@@ -5856,6 +5856,24 @@ function reportProblemForItem(itemID, documentID = itemID) {
     };
 }
 
+// Titles of the papers a report could mention: the one it is about and those
+// whose conversion failed in this session.
+function diagnosticPrivateTerms(itemID) {
+    const terms = [];
+    for (const id of new Set([itemID, ...conversionFailures.keys()])) {
+        try {
+            const item = id ? Zotero.Items.get(id) : null;
+            for (const source of [item, item?.parentItem]) {
+                terms.push(source?.getField?.('title'));
+            }
+        }
+        catch {
+            // A deleted or unloaded item has no title to remove.
+        }
+    }
+    return terms.filter(term => typeof term === 'string');
+}
+
 async function buildDiagnosticPackage(input, { source, context, failure }) {
     const generatedAt = new Date().toISOString();
     const environment = await readDiagnosticEnvironment({
@@ -5871,6 +5889,7 @@ async function buildDiagnosticPackage(input, { source, context, failure }) {
         note: input?.note,
         source,
         failure,
+        privateTerms: diagnosticPrivateTerms(context?.itemID),
         generatedAt,
     });
     return {

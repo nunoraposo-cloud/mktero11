@@ -358,7 +358,7 @@ test('imports a local MinerU cache through bootstrap and preserves its offline s
                 check(options) {
                     authenticated(options);
                     const body = JSON.parse(options.body);
-                    assert.equal(body.filename, attachment.attachmentFilename);
+                    assert.equal(body.filename, 'document.pdf');
                     assert.equal(body.size, pdfData.byteLength);
                     assert.equal(body.content_type, 'application/pdf');
                     assert.equal(body.sha256, updatedSelection.sourceHash);

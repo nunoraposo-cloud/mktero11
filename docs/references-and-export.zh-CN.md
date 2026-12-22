@@ -18,7 +18,7 @@
 
 点击阅读器工具栏右侧的引用图谱按钮；论文有 GitHub 按钮时，它在 GitHub 旁边。图谱包含当前论文，以及能匹配到**当前 Zotero 文库**条目的直接引用。专注模式会隐藏这个按钮。
 
-支持时，Mktero 会通过 Semantic Scholar、OpenCitations 和 OpenAlex 并发查询 DOI 与 arXiv 标识符。匹配必须使用唯一且规范化的标识符，不使用标题；服务返回的元数据保存在本地。
+支持时，Mktero 会通过 Semantic Scholar、OpenCitations 和 OpenAlex 并发查询 DOI 与 arXiv 标识符。匹配必须使用唯一且规范化的标识符，不使用标题；服务返回的元数据保存在本地。只会发送当前论文的标识符及其所引文献的 OpenAlex ID，文库中的其他论文在这台电脑上匹配。
 
 图谱的论文详情中，`使用 Mktero 打开`会按与`使用 Mktero 阅读 Markdown`相同的流程，打开该论文的第一份本地 PDF 附件。
 
