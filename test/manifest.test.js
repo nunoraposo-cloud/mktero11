@@ -19,12 +19,14 @@ test('allows installation on the tested Zotero 11 releases', () => {
     assert.equal(manifest.applications.zotero.strict_max_version, '11.*');
 });
 
-test('provides the update URL required by Zotero 9', () => {
+// Zotero 9 requires an update URL. The reserved .invalid domain never resolves,
+// so an upstream release cannot replace this fork.
+test('provides the required update URL without following upstream releases', () => {
     const updateURL = manifest.applications.zotero.update_url;
     assert.doesNotThrow(() => new URL(updateURL));
     assert.equal(
         updateURL,
-        'https://github.com/tenglvjun/mktero/releases/latest/download/updates.json'
+        'https://mktero-updates-disabled.invalid/updates.json'
     );
 });
 
