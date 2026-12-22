@@ -492,3 +492,19 @@ function createNodeIOUtils() {
         },
     };
 }
+
+test('repaints the item list of every Zotero 11 library tab once', () => {
+    const repainted = [];
+    const itemTree = name => ({
+        _rowCache: { 7: {} }, tree: { invalidate: () => repainted.push(name) },
+    });
+    const [first, second] = [itemTree('first'), itemTree('second')];
+    refreshMarkdownReadinessColumn({
+        getMainWindows: () => [{ ZoteroPane: {
+            itemsView: first,
+            libraryViews: [{ itemsView: first }, { itemsView: second }, { itemsView: null }],
+        } }],
+    });
+    assert.deepEqual(repainted, ['first', 'second']);
+    assert.deepEqual(second._rowCache, {});
+});

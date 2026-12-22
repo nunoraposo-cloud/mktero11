@@ -106,3 +106,14 @@ test('reads the PDF of the active tab or the single selected library item', () =
         window: { Zotero_Tabs: { get selectedID() { throw new Error('closed'); } } },
     }), null);
 });
+
+test('reads the selected library item from any Zotero 11 library tab', () => {
+    const pdf = { id: 11, isPDFAttachment: () => true };
+    assert.equal(selectedDiagnosticItemID({
+        zotero: {},
+        window: {
+            Zotero_Tabs: { selectedID: 'tab-abc', selectedType: 'library', selectedIsLibrary: true },
+            ZoteroPane: { getSelectedItems: () => [pdf] },
+        },
+    }), 11);
+});

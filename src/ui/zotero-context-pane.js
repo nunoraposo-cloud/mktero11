@@ -1,9 +1,14 @@
+import { libraryTabSelected } from '../platform/zotero-window.js';
+
 const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const STYLE_ID = 'mktero-context-pane-style';
 export const MKTERO_TAB_SELECTED_ATTRIBUTE = 'mktero-tab-selected';
 const PENDING_ATTRIBUTE = 'mktero-context-pane-pending';
 const UNAVAILABLE_ATTRIBUTE = 'mktero-context-pane-unavailable';
 const FOCUS_ATTRIBUTE = 'mktero-context-pane-focus';
+// Zotero 11 writes boolean attributes by presence, earlier versions as
+// 'true' or 'false'.
+const COLLAPSED = '[collapsed]:not([collapsed="false"])';
 const OWN_ATTRIBUTES = [MKTERO_TAB_SELECTED_ATTRIBUTE, PENDING_ATTRIBUTE,
     UNAVAILABLE_ATTRIBUTE, FOCUS_ATTRIBUTE];
 const HIDDEN_SELECTORS = ['#zotero-context-pane', '#zotero-context-pane-sidenav',
@@ -30,6 +35,7 @@ class ZoteroContextPane {
         this.nativeSnapshot = null;
         this.restorers = [];
         this.installTabLookups();
+        this.installLayoutUpdates();
         this.installContextSelection();
         this.installSectionClicks();
         this.installStyle();
@@ -101,6 +107,41 @@ class ZoteroContextPane {
                 title = tabs._tabs.find(tab => tab.id === id)?.title;
             }
             return original.call(this, id, title, ...args);
+        });
+    }
+
+    // Zotero 11 skips the pane layout (which splitter shows, stacked or
+    // standard, where the icon rail sits) for tab types without a context
+    // pane. The current Mktero tab shows the pane, so let the native update run
+    // for it, and only for the duration of that synchronous call.
+    installLayoutUpdates() {
+        const controller = this.controller;
+        const tabs = this.window?.Zotero_Tabs;
+        const original = controller?.update;
+        if (typeof original !== 'function' || typeof tabs?.hasContextPane !== 'function') return;
+        const manager = this;
+        const update = function (...args) {
+            if (!manager.isCurrent()) return original.apply(this, args);
+            const eligible = tabs.hasContextPane;
+            tabs.hasContextPane = function (type) {
+                return type === 'mktero' || eligible.call(this, type);
+            };
+            try {
+                return original.apply(this, args);
+            }
+            finally {
+                tabs.hasContextPane = eligible;
+            }
+        };
+        controller.update = update;
+        // Zotero registered its own resize listener with the unwrapped update.
+        const resize = () => {
+            if (this.isCurrent()) controller.update();
+        };
+        this.window.addEventListener?.('resize', resize);
+        this.restorers.push(() => {
+            this.window.removeEventListener?.('resize', resize);
+            if (controller.update === update) controller.update = original;
         });
     }
 
@@ -178,25 +219,25 @@ class ZoteroContextPane {
         // Native library item panes keep a 37px icon rail when collapsed.
         // The reader's outer XUL box otherwise collapses the rail as well.
         this.style.textContent = `
-${root} #zotero-context-pane[collapsed="true"] {
+${root} #zotero-context-pane${COLLAPSED} {
     visibility: visible;
 }
-${root} #zotero-context-pane:not(.stacked)[collapsed="true"] {
+${root} #zotero-context-pane:not(.stacked)${COLLAPSED} {
     min-width: 37px;
     max-width: 37px;
     width: 37px !important;
     flex: 0 0 37px;
 }
-${root} #zotero-context-pane:not(.stacked)[collapsed="true"] > vbox {
+${root} #zotero-context-pane:not(.stacked)${COLLAPSED} > vbox {
     display: none;
 }
-${root} #zotero-context-pane.stacked[collapsed="true"] #zotero-context-pane-inner {
+${root} #zotero-context-pane.stacked${COLLAPSED} #zotero-context-pane-inner {
     visibility: visible;
     min-height: 37px;
     max-height: 37px;
     height: 37px !important;
 }
-${root} #zotero-context-pane-inner[collapsed="true"] > #zotero-context-pane-deck {
+${root} #zotero-context-pane-inner${COLLAPSED} > #zotero-context-pane-deck {
     display: none;
 }
 ` + [PENDING_ATTRIBUTE, UNAVAILABLE_ATTRIBUTE, FOCUS_ATTRIBUTE]
@@ -310,7 +351,7 @@ ${root} #zotero-context-pane-inner[collapsed="true"] > #zotero-context-pane-deck
         // The library select handler has already hidden the reader pane. Its
         // splitter state still belongs to the next native reader, but setting
         // collapsed through the controller must not expose it in the library.
-        if (this.window?.Zotero_Tabs?.selectedType === 'library') {
+        if (libraryTabSelected(this.window?.Zotero_Tabs)) {
             for (const id of ['zotero-context-pane', 'zotero-context-pane-inner']) {
                 this.document?.getElementById?.(id)?.setAttribute('collapsed', 'true');
             }

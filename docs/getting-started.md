@@ -7,7 +7,7 @@ paper. Read [Privacy and data handling](./privacy.md) before processing sensitiv
 
 ## Requirements
 
-- **Zotero:** desktop `7.0` through `10.0.*`.
+- **Zotero:** desktop `7.0` through `11.*`.
 - **PDF:** a downloaded attachment available as a local file.
 - **Account:** a Mktero account for the default hosted conversion. It does not
   require a MinerU or Mistral key.

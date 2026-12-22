@@ -249,9 +249,11 @@ import {
 } from './mineru/pending-task-store.js';
 import { createRuntimeAbortController } from './platform/abort-controller.js';
 import {
+    activeMainWindow,
     createWindowFetch,
     createWindowTimers,
     liveZoteroWindow,
+    openMainWindows,
 } from './platform/zotero-window.js';
 import {
     createZoteroConversionProgress,
@@ -1345,8 +1347,10 @@ globalThis.startup = async function startup({ id, rootURI }) {
         () => syncReadingActivityReporter(readingActivityOptions)
     );
     registerReaderToolbarAction();
-    registerMainWindowContextMenu(Zotero.getMainWindow?.());
-    registerDiagnosticMenu(Zotero.getMainWindow?.());
+    for (const window of openMainWindows(Zotero)) {
+        registerMainWindowContextMenu(window);
+        registerDiagnosticMenu(window);
+    }
 
     debugMktero('Mktero: started');
 };
@@ -1795,7 +1799,7 @@ async function openItemAsMarkdown(itemID, {
             if (!range || !await cachedSelection.isCurrent()
                 || presenter.get(itemID)?.tabID !== presentation.tabID
                 || isItemPreparing(itemID)) return false;
-            if (!presenter.selectPresentation(presentation, Zotero.getMainWindow?.())) return false;
+            if (!presenter.selectPresentation(presentation, activeMainWindow())) return false;
             presenter.update(presentation, { ...readyChanges, ...excerptRevealChanges(range) });
             opened = true;
             void rememberMarkdownReadiness(itemID, cachedSelection.result);
@@ -5896,7 +5900,7 @@ function confirmLocalImportReparse() {
 function handleOpenError(error) {
     if (isCancellation(error)) return;
     logMkteroError(error);
-    const owner = Zotero.getMainWindow?.();
+    const owner = activeMainWindow();
     owner?.alert?.(`Mktero: ${userFacingError(error)}`);
 }
 
@@ -6064,7 +6068,7 @@ async function openExcerptMarkdown(row, { isCurrent, getViewports }) {
         const current = presenter.getForSourceItem(itemID);
         if (canUseLive(current)) {
             const range = resolveRange(current.model);
-            if (!range || !presenter.selectPresentation(current, Zotero.getMainWindow?.())) return false;
+            if (!range || !presenter.selectPresentation(current, activeMainWindow())) return false;
             presenter.update(current, excerptRevealChanges(range));
             return true;
         }

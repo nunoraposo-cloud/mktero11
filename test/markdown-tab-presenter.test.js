@@ -1615,3 +1615,25 @@ test('shows the context pane only after a Mktero source has been bound and clear
         false
     );
 });
+
+test('keeps the session filter and tab icon of every window until it closes', () => {
+    const documents = [1, 2].map(() => parseHTML('<html><body></body></html>').document);
+    const [first, second] = documents.map(document => createMainWindow(document));
+    let activeWindow = first;
+    const presenter = createPresenter(first, createViewHarness(), {
+        getMainWindow: () => activeWindow,
+    });
+    const savedTypes = win => win.Zotero_Tabs.getState().map(tab => tab.type);
+
+    presenter.open(42);
+    activeWindow = second;
+    presenter.open(43);
+    assert.deepEqual(savedTypes(first), ['library', 'other']);
+    assert.deepEqual(savedTypes(second), ['library', 'other']);
+
+    presenter.closeForWindow(second);
+    assert.deepEqual(savedTypes(first), ['library', 'other']);
+    presenter.dispose();
+    assert.deepEqual(savedTypes(first), ['library', 'mktero', 'other']);
+    assert.equal(documents[0].querySelector('#mktero-markdown-tab-icon-style'), null);
+});

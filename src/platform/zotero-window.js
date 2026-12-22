@@ -25,6 +25,33 @@ export function liveZoteroWindow({
         || openWindow(() => services?.appShell?.hiddenDOMWindow);
 }
 
+// The main window the user is working in. Zotero 11 can have main windows
+// without a library, and its getMainWindow() then returns another window that
+// has one. Opening a tab belongs in the window in use.
+export function activeMainWindow({
+    zotero = globalThis.Zotero,
+    services = globalThis.Services,
+} = {}) {
+    const recent = openWindow(() => services?.wm?.getMostRecentWindow?.('navigator:browser'));
+    if (recent?.Zotero_Tabs) return recent;
+    return zotero?.getMainWindow?.() || null;
+}
+
+// Every open main window. Zotero 11 can run with several.
+export function openMainWindows(zotero = globalThis.Zotero) {
+    const windows = zotero?.getMainWindows?.();
+    if (Array.isArray(windows) && windows.length) return windows;
+    return [zotero?.getMainWindow?.()].filter(Boolean);
+}
+
+// Whether the window shows a library. Zotero 11 has any number of library tabs
+// with their own IDs, whose type can also be 'library-unloaded' or
+// 'library-loading'. Earlier versions have the single 'zotero-pane' tab.
+export function libraryTabSelected(tabs) {
+    if (typeof tabs?.selectedIsLibrary === 'boolean') return tabs.selectedIsLibrary;
+    return tabs?.selectedType === 'library' || tabs?.selectedID === 'zotero-pane';
+}
+
 // Constructors bridged into the sandbox while the bundle loads (Web Streams,
 // AbortController, structuredClone) live for the whole extension session, and
 // classes such as an SDK stream subclass capture them at module evaluation.

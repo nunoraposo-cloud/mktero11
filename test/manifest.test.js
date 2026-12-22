@@ -15,8 +15,8 @@ const packageLock = JSON.parse(await readFile(
     'utf8'
 ));
 
-test('allows installation on the tested Zotero 10 minor version', () => {
-    assert.equal(manifest.applications.zotero.strict_max_version, '10.0.*');
+test('allows installation on the tested Zotero 11 releases', () => {
+    assert.equal(manifest.applications.zotero.strict_max_version, '11.*');
 });
 
 test('provides the update URL required by Zotero 9', () => {

@@ -78,17 +78,24 @@ export function refreshMarkdownReadinessColumn(zotero) {
     }
     for (const win of mainWindows(zotero)) {
         try {
-            const view = win?.ZoteroPane?.itemsView;
-            if (!view) continue;
-            if (view._rowCache && typeof view._rowCache === 'object') {
-                view._rowCache = {};
+            for (const view of itemTrees(win?.ZoteroPane)) {
+                if (view._rowCache && typeof view._rowCache === 'object') {
+                    view._rowCache = {};
+                }
+                view.tree?.invalidate?.();
             }
-            view.tree?.invalidate?.();
         }
         catch {
             // A single window's item tree can be mid-teardown.
         }
     }
+}
+
+// Zotero 11 gives each library tab its own item tree.
+function itemTrees(pane) {
+    const libraryViews = Array.isArray(pane?.libraryViews) ? pane.libraryViews : [];
+    return new Set([pane?.itemsView, ...libraryViews.map(view => view?.itemsView)]
+        .filter(Boolean));
 }
 
 export function markdownReadinessColumnOptions({
