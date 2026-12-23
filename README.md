@@ -2,14 +2,17 @@
 
 **English** · [简体中文](./README.zh-CN.md)
 
+> [!NOTE]
+> This repository is a fork of [Mktero](https://github.com/tenglvjun/mktero). It has been updated to be compatible with Zotero 11.
+
 [![Test](https://github.com/tenglvjun/mktero/actions/workflows/test.yml/badge.svg)](https://github.com/tenglvjun/mktero/actions/workflows/test.yml)
 [![Latest release](https://img.shields.io/github/v/release/tenglvjun/mktero)](https://github.com/tenglvjun/mktero/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
-[![Zotero](https://img.shields.io/badge/Zotero-7%20%7C%208%20%7C%209%20%7C%2010-cc2936.svg)](https://www.zotero.org/)
+[![Zotero](https://img.shields.io/badge/Zotero-7%20%7C%208%20%7C%209%20%7C%2010%20%7C%2011-cc2936.svg)](https://www.zotero.org/)
 
 **Read Zotero PDFs as source-linked Markdown.**
 
-Mktero is a restartless extension for Zotero 7, 8, 9, and 10 that opens PDFs as
+Mktero is a restartless extension for Zotero 7, 8, 9, 10, and 11 that opens PDFs as
 Markdown, formulas, tables, figures, citations, and annotations in a temporary
 reading tab. A content-addressed local cache reuses results for the same PDF
 and parser profile.
