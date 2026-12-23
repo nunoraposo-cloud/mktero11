@@ -230,3 +230,15 @@ test('labels Windows 11 by its build and falls back to sysinfo without Zotero', 
     assert.equal(normalizeOSVersion('Linux 6.8.0 undefined'), '6.8.0');
     assert.equal(normalizeOSVersion('Mac OS X 15.6'), '15.6');
 });
+
+test('removes known titles from the log and the description', () => {
+    const report = buildDiagnosticReport({
+        environment: environment({ context: null }),
+        privateTerms: ['Secret title of a trial'],
+        note: 'Secret title of a trial does not open',
+        logEntries: [{ level: 'error', message: 'Error: Secret title of a trial' }],
+    });
+
+    assert.equal(serializeDiagnosticReport(report).includes('Secret'), false);
+    assert.equal(report.note, '[redacted-title] does not open');
+});

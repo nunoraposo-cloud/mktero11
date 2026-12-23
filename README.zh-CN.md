@@ -5,11 +5,11 @@
 [![测试](https://github.com/tenglvjun/mktero/actions/workflows/test.yml/badge.svg)](https://github.com/tenglvjun/mktero/actions/workflows/test.yml)
 [![最新版本](https://img.shields.io/github/v/release/tenglvjun/mktero)](https://github.com/tenglvjun/mktero/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
-[![Zotero](https://img.shields.io/badge/Zotero-7%20%7C%208%20%7C%209%20%7C%2010-cc2936.svg)](https://www.zotero.org/)
+[![Zotero](https://img.shields.io/badge/Zotero-7%20%7C%208%20%7C%209%20%7C%2010%20%7C%2011-cc2936.svg)](https://www.zotero.org/)
 
 **在 Zotero 中以带来源链接的 Markdown 阅读 PDF。**
 
-Mktero 是适用于 Zotero 7、8、9 和 10 的无需重启扩展，将 PDF 中的正文、公式、表格、图片、引用和注释呈现在临时的 Markdown 阅读标签页中。
+Mktero 是适用于 Zotero 7、8、9、10 和 11 的无需重启扩展，将 PDF 中的正文、公式、表格、图片、引用和注释呈现在临时的 Markdown 阅读标签页中。
 内容寻址的本地缓存会复用相同 PDF 和解析配置的结果，避免重复转换。
 
 [下载最新版本](https://github.com/tenglvjun/mktero/releases/latest) ·

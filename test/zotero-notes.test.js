@@ -918,6 +918,19 @@ test('shows a note in the library tab of the tab window', async () => {
     );
 });
 
+test('leaves the library tab to Zotero 11, whose first library tab can be closed', async () => {
+    const calls = [];
+    const window = {
+        ZoteroPane: { selectItem: async id => calls.push(['selectItem', id]) },
+        Zotero_Tabs: { selectedIsLibrary: false, select: id => calls.push(['tab', id]) },
+    };
+    const notes = createZoteroNotes(createFakeZotero([noteItem({ id: 8, libraryID: 7 })]));
+
+    await notes.showInLibrary({ noteID: 8, window });
+
+    assert.deepEqual(calls, [['selectItem', 8]]);
+});
+
 test('moves an editable note to the trash and refuses a read-only one', async () => {
     const note = noteItem({ id: 8, libraryID: 7 });
     const readOnly = noteItem({ id: 9, libraryID: 3 });

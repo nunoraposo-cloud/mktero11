@@ -7,7 +7,7 @@ paper. Read [Privacy and data handling](./privacy.md) before processing sensitiv
 
 ## Requirements
 
-- **Zotero:** desktop `7.0` through `10.0.*`.
+- **Zotero:** desktop `7.0` through `11.*`.
 - **PDF:** a downloaded attachment available as a local file.
 - **Account:** a Mktero account for the default hosted conversion. It does not
   require a MinerU or Mistral key.
@@ -28,8 +28,8 @@ Other locales fall back to English.
 3. Open the gear menu and choose `Install Add-on From File...`.
 4. Select the XPI and follow Zotero's prompts.
 
-Formal GitHub releases receive automatic updates through Zotero. Drafts and
-prereleases are not offered as automatic updates.
+Automatic updates are switched off in this fork, so a release of the original
+project does not replace it. Install a newer version by hand.
 
 ## Sign in or choose a converter
 

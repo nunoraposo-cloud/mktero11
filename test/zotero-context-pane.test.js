@@ -5,7 +5,7 @@ import { createZoteroContextPane } from '../src/ui/zotero-context-pane.js';
 
 const turn = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function harness() {
+function harness({ eligibleTypes = null } = {}) {
     const { document, MutationObserver } = parseHTML(`<html><body>
         <div id="zotero-context-pane" collapsed="false"><div id="zotero-context-pane-inner"></div>
         <div id="zotero-context-pane-sidenav"></div></div>
@@ -33,6 +33,8 @@ function harness() {
         _selectNotesContext() {},
         _getCurrentNotesContext: () => ({ updateNotesListFromCache() {}, switchToTab() {} }),
     };
+    const layout = { stacked: false, error: null };
+    const resizeListeners = [];
     const controller = {
         context,
         sidenav,
@@ -43,11 +45,27 @@ function harness() {
             for (const id of ['zotero-context-splitter', 'zotero-context-splitter-stacked']) {
                 document.getElementById(id).setAttribute('state', value ? 'collapsed' : 'open');
             }
+            this.update();
         },
-        update() {},
+        update() {
+            if (layout.error) throw layout.error;
+            const tabs = window.Zotero_Tabs;
+            if (!eligibleTypes || !tabs.hasContextPane(tabs.selectedType)) return;
+            for (const [id, shown] of [['zotero-context-splitter', !layout.stacked],
+                ['zotero-context-splitter-stacked', layout.stacked]]) {
+                document.getElementById(id).toggleAttribute('hidden', !shown);
+            }
+        },
     };
+    const nativeUpdate = controller.update;
     const window = { document, MutationObserver, ZoteroContextPane: controller,
-        Zotero_Tabs: { selectedID: 'native', selectedType: 'reader', updateSidebarLayout() {} } };
+        Zotero_Tabs: { selectedID: 'native', selectedType: 'reader', updateSidebarLayout() {} },
+        addEventListener: (type, listener) => type === 'resize' && resizeListeners.push(listener),
+        removeEventListener: (_type, listener) => {
+            const index = resizeListeners.indexOf(listener);
+            if (index >= 0) resizeListeners.splice(index, 1);
+        } };
+    if (eligibleTypes) window.Zotero_Tabs.hasContextPane = type => eligibleTypes.includes(type);
     const zotero = { Items: { get: id => items.get(id) }, logError: error => errors.push(error) };
     const manager = createZoteroContextPane({ window, zotero });
     const presentation = (id, itemID = 42, notes = true) => ({
@@ -69,7 +87,7 @@ function harness() {
         await turn();
     };
     return { document, pane, sidenav, context, contexts, controller, window, zotero, manager,
-        selected, errors, items, presentation, select };
+        selected, errors, items, presentation, select, layout, nativeUpdate, resizeListeners };
 }
 
 test('binds the actual source to a custom-tab context without changing native tab eligibility', async () => {
@@ -405,5 +423,68 @@ test('a failed native section scroll preserves the prior notes and native state'
     assert.equal(a.view.notesVisible, true);
     assert.deepEqual(a.view.nativeEvents, []);
     assert.equal(h.errors.length, 1);
+    h.manager.dispose();
+});
+
+// Zotero 11's update() returns early unless the tab type has a context pane.
+const zotero11Harness = () => harness({ eligibleTypes: ['reader', 'note'] });
+
+test('lets Zotero 11 lay out the native pane for the current Mktero tab only', async () => {
+    const h = zotero11Harness();
+    const eligible = h.window.Zotero_Tabs.hasContextPane;
+    const standard = h.document.getElementById('zotero-context-splitter');
+    const stacked = h.document.getElementById('zotero-context-splitter-stacked');
+    assert.equal(stacked.hasAttribute('hidden'), false);
+
+    await h.select(h.presentation('mktero-a'));
+    assert.equal(standard.hasAttribute('hidden'), false);
+    assert.equal(stacked.hasAttribute('hidden'), true);
+    assert.equal(h.window.Zotero_Tabs.hasContextPane, eligible);
+    assert.equal(h.window.Zotero_Tabs.hasContextPane('mktero'), false);
+
+    // Switching Zotero's layout while the tab is open swaps the splitters.
+    h.layout.stacked = true;
+    h.controller.update();
+    assert.equal(standard.hasAttribute('hidden'), true);
+    assert.equal(stacked.hasAttribute('hidden'), false);
+    h.manager.dispose();
+});
+
+test('restores the native update and eligibility after disposal or a failed update', async () => {
+    const h = zotero11Harness();
+    const eligible = h.window.Zotero_Tabs.hasContextPane;
+    await h.select(h.presentation('mktero-a'));
+    h.layout.error = new Error('layout failed');
+    assert.throws(() => h.controller.update(), /layout failed/);
+    assert.equal(h.window.Zotero_Tabs.hasContextPane, eligible);
+    h.layout.error = null;
+    h.manager.dispose();
+    assert.equal(h.controller.update, h.nativeUpdate);
+    assert.deepEqual(h.resizeListeners, []);
+});
+
+test('hides the reader pane again for any Zotero 11 library tab', async () => {
+    for (const type of ['library', 'library-loading']) {
+        const h = zotero11Harness();
+        await h.select(h.presentation('mktero-a'));
+        const tabs = h.window.Zotero_Tabs;
+        tabs.selectedID = 'tab-library-2';
+        tabs.selectedType = type;
+        tabs.selectedIsLibrary = true;
+        await h.manager.select(null);
+        for (const id of ['zotero-context-splitter', 'zotero-context-splitter-stacked']) {
+            assert.equal(h.document.getElementById(id).getAttribute('hidden'), 'true');
+        }
+        assert.equal(h.pane.getAttribute('collapsed'), 'true');
+        assert.equal(h.sidenav.hidden, true);
+        h.manager.dispose();
+    }
+});
+
+test('styles the collapsed pane for both boolean attribute conventions', () => {
+    const h = harness();
+    const css = h.document.getElementById('mktero-context-pane-style').textContent;
+    assert.doesNotMatch(css, /\[collapsed="true"\]/);
+    assert.match(css, /#zotero-context-pane\[collapsed\]:not\(\[collapsed="false"\]\)/);
     h.manager.dispose();
 });

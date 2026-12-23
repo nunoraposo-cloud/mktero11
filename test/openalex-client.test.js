@@ -57,7 +57,7 @@ test('honors cancellation during an OpenAlex open-access lookup', async () => {
     await assert.rejects(pending, error => error.name === 'AbortError');
 });
 
-test('matches OpenAlex references through DOI-only local paper requests', async () => {
+test('matches OpenAlex references without sending any other library paper', async () => {
     const requests = [];
     const client = new OpenAlexClient({
         now: () => 5_000,
@@ -124,37 +124,66 @@ test('matches OpenAlex references through DOI-only local paper requests', async 
             'openalex-key'
         );
         assert.deepEqual(request.options.headers, {});
-        assert.doesNotMatch(request.url, /Private|W100|W200|2401\.12345/);
-        const filter = new URL(request.url).searchParams.get('filter');
-        assert.match(filter, /^doi:10\.1000\//);
+        assert.doesNotMatch(request.url, /Private|W100|10\.1000%2Fb|2401\.12345/);
     }
+    assert.deepEqual(
+        requests.map(({ url }) => new URL(url).searchParams.get('filter')),
+        ['doi:10.1000/a', 'openalex:W200|W999']
+    );
 });
 
-test('batches DOI mappings at one hundred identifiers per request', async () => {
-    const mappingFilters = [];
-    const papers = Array.from({ length: 205 }, (_, index) => paper(
-        index + 1,
-        `P${index}`,
-        { doi: `10.1000/${index}` }
-    ));
+test('batches reference lookups and asks for each work once', async () => {
+    const filters = [];
     const client = new OpenAlexClient({
         fetch: async url => {
             const parsed = new URL(url);
             if (parsed.searchParams.get('select') === 'id,referenced_works') {
                 return jsonResponse({ results: [{
-                    id: 'W100',
-                    referenced_works: [],
+                    id: 'W5000',
+                    referenced_works: Array.from(
+                        { length: 205 },
+                        (_, index) => `W${index + 1}`
+                    ),
                 }] });
             }
-            mappingFilters.push(parsed.searchParams.get('filter'));
-            return jsonResponse({ results: [] });
+            filters.push(parsed.searchParams.get('filter'));
+            return jsonResponse({ results: [{ id: 'W1', doi: null }]
+                .filter(work => /:W1\|/.test(filters.at(-1)) && work) });
+        },
+    });
+    const request = {
+        doi: '10.1000/a',
+        papers: [
+            paper(1, 'A', { doi: '10.1000/a' }),
+            paper(2, 'B', { doi: '10.1000/b' }),
+        ],
+    };
+
+    assert.equal((await client.fetchReferences(request)).status, 'unindexed');
+    await client.fetchReferences(request);
+
+    assert.equal(filters.length, 3);
+    assert.ok(filters.every(filter => filter.startsWith('openalex:W')
+        && filter.split('|').length <= 100));
+});
+
+test('looks up no references when the library has no other DOI', async () => {
+    let requests = 0;
+    const client = new OpenAlexClient({
+        fetch: async () => {
+            requests++;
+            return jsonResponse({ results: [{
+                id: 'W100', referenced_works: ['W200'],
+            }] });
         },
     });
 
-    await client.fetchReferences({ doi: '10.1000/0', papers });
+    await client.fetchReferences({
+        doi: '10.1000/a',
+        papers: [paper(1, 'A', { doi: '10.1000/a' })],
+    });
 
-    assert.equal(mappingFilters.length, 3);
-    assert.ok(mappingFilters.every(filter => filter.split('|').length <= 100));
+    assert.equal(requests, 1);
 });
 
 test('returns a negative record when the DOI is absent from OpenAlex', async () => {
@@ -175,24 +204,19 @@ test('returns a negative record when the DOI is absent from OpenAlex', async () 
     });
 });
 
-test('skips an OpenAlex work mapped from multiple unique local DOIs', async () => {
+test('skips a reference whose DOI belongs to several library papers', async () => {
     const client = new OpenAlexClient({
-        fetch: async url => {
-            const select = new URL(url).searchParams.get('select');
-            if (select === 'id,referenced_works') {
-                return jsonResponse({ results: [{
+        fetch: async url => (
+            new URL(url).searchParams.get('select') === 'id,referenced_works'
+                ? jsonResponse({ results: [{
                     id: 'W100',
                     referenced_works: ['W200'],
-                }] });
-            }
-            return jsonResponse({ results: [{
-                id: 'W200',
-                doi: 'https://doi.org/10.1000/b',
-            }, {
-                id: 'W200',
-                doi: 'https://doi.org/10.1000/c',
-            }] });
-        },
+                }] })
+                : jsonResponse({ results: [{
+                    id: 'W200',
+                    doi: 'https://doi.org/10.1000/b',
+                }] })
+        ),
     });
 
     const result = await client.fetchReferences({
@@ -200,7 +224,8 @@ test('skips an OpenAlex work mapped from multiple unique local DOIs', async () =
         papers: [
             paper(1, 'A', { doi: '10.1000/a' }),
             paper(2, 'B', { doi: '10.1000/b' }),
-            paper(3, 'C', { doi: '10.1000/c' }),
+            paper(3, 'C', { doi: '10.1000/b' }),
+            paper(4, 'D', { doi: '10.1000/d' }),
         ],
     });
 
@@ -228,7 +253,7 @@ test('rejects malformed OpenAlex work data and never accepts title lookup input'
     );
 });
 
-test('rejects ambiguous focus works and unsolicited DOI mappings', async () => {
+test('rejects ambiguous focus works and unsolicited reference mappings', async () => {
     const ambiguousFocus = new OpenAlexClient({
         fetch: async () => jsonResponse({ results: [{
             id: 'W100',
@@ -252,7 +277,7 @@ test('rejects ambiguous focus works and unsolicited DOI mappings', async () => {
             return select === 'id,referenced_works'
                 ? jsonResponse({ results: [{
                     id: 'W100',
-                    referenced_works: [],
+                    referenced_works: ['W200'],
                 }] })
                 : jsonResponse({ results: [{
                     id: 'W999',

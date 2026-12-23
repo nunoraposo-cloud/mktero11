@@ -15,7 +15,7 @@ function createPDFItem(overrides = {}) {
     return {
         id: 42,
         parentItem: { getDisplayTitle: () => 'Parent Paper' },
-        attachmentFilename: 'paper.pdf',
+        attachmentFilename: 'Smith 2020 - Private title.pdf',
         isPDFAttachment: () => true,
         getDisplayTitle: () => 'Attachment Title',
         getFilePathAsync: async () => '/tmp/paper.pdf',
@@ -80,7 +80,7 @@ test('converts through the hosted service and tags the MinerU profile', async ()
     assert.equal(result.sourceHash, 'e'.repeat(64));
     assert.equal(calls[0].apiBase, 'http://127.0.0.1:8080');
     assert.equal(calls[0].getAccessToken(), 'access-token');
-    assert.equal(calls[0].fileName, 'paper.pdf');
+    assert.equal(calls[0].fileName, 'document.pdf');
     assert.equal(calls[0].fileData, fileData);
 });
 

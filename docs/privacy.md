@@ -19,6 +19,8 @@ This page lists what Mktero sends, where it keeps data, and what local cleanup r
 
 ## Data tables
 
+Uploads to a converter are always named `document.pdf`. Mktero does not send the attachment's own file name, which usually contains the author, year, and title.
+
 The complete data inventory is grouped below by destination: [services](#sent-to-services), [the Zotero profile](#stored-in-your-zotero-profile), [the Zotero library](#kept-in-your-zotero-library), and [session memory or local exports](#session-memory-and-local-exports).
 
 ## Sent to services
@@ -31,9 +33,9 @@ The complete data inventory is grouped below by destination: [services](#sent-to
 | Your account profile, conversion-activity counts and daily quota balance when supported, requested with the access token while the account pane is open; quota also refreshes after hosted requests settle or when you manually resume | The Mktero service you select | Not by Mktero |
 | Account-linked hosted conversion admissions, successful documents, pages, result reuse and quota-block aggregates | The Mktero service; used for quota enforcement, service operation and capacity planning | Not by Mktero |
 | Mktero extension version, sent with requests to the Mktero service and recorded when you sign in, refresh your token, or send a background heartbeat, so the operator can see which builds are still in use | The Mktero service you select; operations reporting only, never returned to the extension or shown in your profile | Not by Mktero |
-| Daily reading-activity totals: reader tabs opened, distinct PDFs opened, of those scrolled and read to at least halfway, annotations created, exports completed, translations started, and the UTC day they belong to; no paper identifier, title, path, text, or per-action timestamp | The Mktero service you select; operations reporting only, never returned to the extension or shown in your profile | Not by Mktero |
+| Daily reading-activity totals: reader tabs opened, distinct PDFs opened, of those scrolled and read to at least halfway, annotations created, exports completed, translations started, whether a research note was used, and the UTC day they belong to; no paper identifier, title, path, text, or per-action timestamp | The Mktero service you select; operations reporting only, never returned to the extension or shown in your profile | Not by Mktero |
 | Research invitation email, the token link, the answers you submit, and the research-email opt-out | The Mktero service you select; the link token is not saved by the website | Not by Mktero |
-| Focused DOI/arXiv/OpenAlex identifiers and provider-specific candidate identifiers | Semantic Scholar, OpenCitations, or OpenAlex | Not by Mktero |
+| DOI or arXiv ID of the focused paper, sent when you open or refresh its citation graph, and the OpenAlex IDs of the works it cites; no identifiers of your other library papers | Semantic Scholar, OpenCitations, and OpenAlex receive the DOI or arXiv ID they support; only OpenAlex receives the cited work IDs | Not by Mktero |
 | Bounded citation text after the user chooses `Import reference` for a title-only reference | OpenAlex | Not by Mktero |
 | A normalized DOI, arXiv ID, PMID, or OpenAlex work ID plus confirmed metadata after the user clicks the import action; optional open-access PDF request | The selected metadata/PDF provider | Not by Mktero |
 | Anonymous models.dev catalog request on Zotero startup | models.dev, kept only in memory until Zotero quits | No |
@@ -108,6 +110,8 @@ Reference import requests are local-first:
 - A unique high-confidence match continues automatically; uncertain matches require candidate confirmation.
 - Citation and reference requests use anonymous provider access. They contain only the bounded citation text, normalized identifiers, and confirmed metadata listed above, never Zotero keys or PDF bytes.
 
+The citation graph finds which cited works are in your library on this computer. The list of papers in your library is never sent to a citation provider.
+
 Full-document translation (v8) sends instructions and batches of protected Markdown to your configured AI provider. Block IDs and IDs for locally determined sentences or conservative sentence groups let the provider return each translation with its source ID. Mktero builds the mapping used for reading locally, rather than asking the provider for character positions. If Markdown validation fails, a retry may send ordinary text segments from the affected block to the same provider. When translation rules change, the reader waits for you to request full-document translation again. Your configured provider receives those batches and may charge for the request.
 
 Selecting **translated text** to see its source, showing the whole original block, or jumping to an offscreen original makes no network request. Mktero saves the sentence or sentence-group mappings with the translation, unencrypted in your Zotero profile, so they work after reopening. The IDs, hashes, and text ranges used for alignment are not included in Markdown, clipboard content, snapshots, or Obsidian exports.
@@ -133,7 +137,7 @@ The package can include:
 - The error code of its last failed conversion and conversion job ids.
 - Your description and redacted log lines.
 
-It never includes API keys, account tokens, your account email, PDF bytes, or file paths. API tokens, presigned URLs, PDF bytes, and authenticated responses are never written to logs. The log is discarded when Zotero quits.
+It never includes API keys, account tokens, your account email, PDF bytes, or file paths. File paths and PDF, EPUB, and Word file names are removed from log lines and from your description, together with nearby words when the end of a name is unclear. The titles of the reported paper and of papers whose conversion failed in this session are removed too. Other titles you type yourself are kept, so read the file before sharing it. API tokens, presigned URLs, PDF bytes, and authenticated responses are never written to logs. The log is discarded when Zotero quits.
 
 ## Version reporting
 
@@ -149,7 +153,7 @@ Mktero also reports daily reading-activity totals to the same service, so the op
 
 **This report is sent only while the hosted Mktero converter is the selected conversion service.** Switch to your own MinerU cloud, a self-hosted MinerU service, or Mistral, and the counters stop immediately and nothing more is sent, even though you stay signed in. Switching back resumes them. Counts collected before you switched are still flushed once when Zotero quits, because they describe reading that happened while the hosted converter was selected.
 
-One report carries seven numbers and one UTC day:
+One report carries seven numbers, one yes/no flag, and one UTC day:
 
 - How many Markdown reader tabs were opened.
 - How many different PDFs were opened in the reader.
@@ -158,6 +162,7 @@ One report carries seven numbers and one UTC day:
 - How many annotations were created.
 - How many exports completed.
 - How many full-document translations were started.
+- Whether a research note was used that day.
 
 The report is sent at most every two minutes, and only when at least one of those numbers changed since the last send. An idle session sends nothing: closing Zotero does not trigger a final report, so up to two minutes of unsent totals can be lost when Zotero quits unexpectedly. There is no separate switch: choosing your own converter is the switch, and it works immediately without signing out.
 

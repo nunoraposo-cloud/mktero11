@@ -1,3 +1,4 @@
+import { UPLOAD_FILE_NAME } from '../core/upload-file-name.js';
 import { directMinerUProfile } from '../mineru/direct-profile.js';
 import { prepareMinerUResult } from '../mineru/document/prepare.js';
 import { MINERU_PARSER_PROFILE_ID, MINERU_PREVIOUS_PARSER_PROFILE_IDS } from '../mineru/parser-profile.js';
@@ -88,7 +89,7 @@ export class MinerUDocumentExtractor {
                 ...prepared.conversionOptions,
                 key: prepared.cacheKey,
                 apiKey,
-                fileName: opened.item.attachmentFilename || `zotero-${itemID}.pdf`,
+                fileName: UPLOAD_FILE_NAME,
                 fileData: opened.fileData,
                 cacheEnabled: prepared.cacheEnabled,
                 forceRefresh,

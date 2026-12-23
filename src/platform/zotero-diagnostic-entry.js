@@ -1,10 +1,10 @@
 import { translateEnglish } from '../i18n/localization.js';
+import { libraryTabSelected } from './zotero-window.js';
 
 export const DIAGNOSTIC_MENU_ITEM_ID = 'mktero-report-problem';
 const HELP_POPUP_ID = 'menu_HelpPopup';
 const REPORT_ERRORS_ID = 'reportErrors';
 const TOOLS_POPUP_ID = 'menu_ToolsPopup';
-const LIBRARY_TAB_ID = 'zotero-pane';
 
 // registerDiagnosticMenuItem places the entry next to Zotero's own Report
 // Errors item, where users look for problem reports. The Tools menu is only a
@@ -55,8 +55,9 @@ export function selectedDiagnosticItemID({
     sourceItemForTab = () => null,
 }) {
     try {
-        const tabID = window?.Zotero_Tabs?.selectedID;
-        if (tabID && tabID !== LIBRARY_TAB_ID) {
+        const tabs = window?.Zotero_Tabs;
+        const tabID = tabs?.selectedID;
+        if (tabID && !libraryTabSelected(tabs)) {
             const tabItemID = validItemID(sourceItemForTab(tabID))
                 ?? validItemID(zotero?.Reader?.getByTabID?.(tabID)?.itemID);
             return tabItemID;

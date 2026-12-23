@@ -2299,7 +2299,16 @@ function loadPreferencesAITester() {
             if (!scriptURL || typeof loader?.loadSubScript !== 'function') {
                 throw new Error('Mktero AI test script is unavailable');
             }
-            loader.loadSubScript(scriptURL, globalThis);
+            // Zotero 11 is phasing out loadSubScript for scripts inside an XPI.
+            if (typeof loader.loadSubScriptWithOptions === 'function') {
+                loader.loadSubScriptWithOptions(scriptURL, {
+                    target: globalThis,
+                    allowUnsafeURL: true,
+                });
+            }
+            else {
+                loader.loadSubScript(scriptURL, globalThis);
+            }
             if (typeof globalThis.MkteroPreferencesAI?.testConnection !== 'function') {
                 throw new Error('Mktero AI test script did not load');
             }

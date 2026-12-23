@@ -47,7 +47,7 @@ const researchNoteCreations = new WeakMap();
 // with Zotero's own `note-editor`; only the selected research note's key is
 // remembered in preferences, never its contents.
 //
-// Everything used here exists in Zotero 7.0 through 10.0: `note-editor`,
+// Everything used here exists in Zotero 7.0 through 11.0: `note-editor`,
 // `getCurrentInstance()`, `EditorInstance.insertAnnotations()`,
 // `EditorInstance.createNoteFromAnnotations()`, `Annotations.toJSON()`, and
 // `ZoteroPane.openNoteWindow()`.
@@ -697,7 +697,11 @@ export function createZoteroNotes(zotero, {
                 throw noteBridgeError(NOTES_UNAVAILABLE, 'The note cannot be shown');
             }
             const selected = pane.selectItem(noteID);
-            target.Zotero_Tabs?.select?.('zotero-pane');
+            // Zotero 11 selects the library tab that holds the item itself, and
+            // the 'zotero-pane' tab may be closed or show another library.
+            if (typeof target.Zotero_Tabs?.selectedIsLibrary !== 'boolean') {
+                target.Zotero_Tabs?.select?.('zotero-pane');
+            }
             await selected;
         },
 

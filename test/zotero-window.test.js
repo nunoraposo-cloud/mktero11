@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    activeMainWindow,
     createWindowFetch,
     createWindowTimers,
+    libraryTabSelected,
     lifetimeZoteroWindow,
     liveZoteroWindow,
+    openMainWindows,
     openWindow,
 } from '../src/platform/zotero-window.js';
 
@@ -135,4 +138,31 @@ test('starts no timer without a live window and ignores a closed owner', () => {
     assert.equal(timers.setTimer(() => {}, 10), null);
     assert.doesNotThrow(() => timers.clearTimer(null));
     assert.deepEqual(log, ['only.setTimeout 10']);
+});
+
+test('prefers the main window in use over the one Zotero 11 reports for library actions', () => {
+    const library = { closed: false, Zotero_Tabs: {} };
+    const readerOnly = { closed: false, Zotero_Tabs: {} };
+    const zotero = { getMainWindow: () => library };
+    const servicesFor = recent => ({ wm: { getMostRecentWindow: () => recent } });
+    assert.equal(activeMainWindow({ zotero, services: servicesFor(readerOnly) }), readerOnly);
+    assert.equal(activeMainWindow({ zotero, services: servicesFor(null) }), library);
+    assert.equal(activeMainWindow({ zotero, services: servicesFor({ closed: true, Zotero_Tabs: {} }) }), library);
+    assert.equal(activeMainWindow({ zotero, services: null }), library);
+});
+
+test('lists every main window and falls back to the single one', () => {
+    const first = {};
+    const second = {};
+    assert.deepEqual(openMainWindows({ getMainWindows: () => [first, second] }), [first, second]);
+    assert.deepEqual(openMainWindows({ getMainWindow: () => first }), [first]);
+    assert.deepEqual(openMainWindows({ getMainWindow: () => null }), []);
+});
+
+test('recognizes a selected library tab in old and new Zotero versions', () => {
+    assert.equal(libraryTabSelected({ selectedID: 'zotero-pane' }), true);
+    assert.equal(libraryTabSelected({ selectedID: 'tab-a', selectedType: 'reader' }), false);
+    assert.equal(libraryTabSelected({ selectedID: 'tab-a', selectedIsLibrary: true }), true);
+    assert.equal(libraryTabSelected({ selectedID: 'zotero-pane', selectedIsLibrary: false }), false);
+    assert.equal(libraryTabSelected(null), false);
 });

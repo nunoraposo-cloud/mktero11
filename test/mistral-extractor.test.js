@@ -10,7 +10,7 @@ function createPDFItem(overrides = {}) {
     return {
         id: 42,
         parentItem: { getDisplayTitle: () => 'Parent Paper' },
-        attachmentFilename: 'paper.pdf',
+        attachmentFilename: 'Smith 2020 - Private title.pdf',
         isPDFAttachment: () => true,
         getDisplayTitle: () => 'Attachment Title',
         getFilePathAsync: async () => '/tmp/paper.pdf',

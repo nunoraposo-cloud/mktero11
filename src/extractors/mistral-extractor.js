@@ -1,3 +1,4 @@
+import { UPLOAD_FILE_NAME } from '../core/upload-file-name.js';
 import { MISTRAL_PARSER_PROFILE_ID, MISTRAL_PREVIOUS_PARSER_PROFILE_IDS } from '../mistral/parser-profile.js';
 import { LEGACY_FIGURE_PROFILES } from '../figures/legacy-figure-profiles.js';
 
@@ -68,7 +69,7 @@ export class MistralDocumentExtractor {
             converted = await this.conversion.convert({
                 key: prepared.cacheKey,
                 apiKey,
-                fileName: opened.item.attachmentFilename || `zotero-${itemID}.pdf`,
+                fileName: UPLOAD_FILE_NAME,
                 fileData: opened.fileData,
                 cacheEnabled: prepared.cacheEnabled,
                 forceRefresh,
